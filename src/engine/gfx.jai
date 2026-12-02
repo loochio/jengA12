@@ -14,148 +14,32 @@ YELLOW 		:: Vector4.{1,1,0,1};
 CYAN 		:: Vector4.{0,1,1,1};
 
 
-//@CLEAN
-// Texture asset GUID that we pull our colors from.
-//GUID_PALLETS :: string.[
-//	"T_pallet_0",
-//	"T_pallet_lost",
-//	"T_pallet_lost2",
-//	"T_pallet_pico9",
-//	"T_pallet_pink"
-//];
-//gfx_pallet_index := 0;
-//
-//gfx_get_pallet_guid :: () -> string {
-//	return GUID_PALLETS[gfx_pallet_index];
-//}
-//
-//gfx_cycle_pallet :: () {
-//	gfx_pallet_index = gfx_pallet_index+1;
-//	if(gfx_pallet_index >= GUID_PALLETS.count) {
-//		gfx_pallet_index = 0;
-//	}
-//}
-
 ShaderSolid :: enum u32 {
 	Color;
 	ColorNoBlend;
-	//Smoke; @CLEAN
 }
 
 ShaderTexture :: enum u32 {
 	Default;
-	//PalletTint; @CLEAN
 }
 
-shader_smoke := Shader.{
-	filename = "smoke.glsl",
-	alpha_blend = true,
-};
-
-shader_pallet_tint := Shader.{
-	filename = "pallet_tint.glsl",
-	alpha_blend = true,
-};
-
-
-shader_init :: () {
-	log("Reloading shaders.");
-	shader_load(*shader_smoke);
-	shader_load(*shader_pallet_tint);
-}
-
-shader_load :: (shader : *Shader) {
-	path := tprint("%/shaders/%", asset_path, shader.filename);
-	buffer, success := read_entire_file(path);
-	defer free(buffer);
-
-	if !success {
-		log_error("Failed to open %\n", path);
-		return;
+gfx_init :: () {
+	//@TODO put behind a runtime config, not sure what that default value needs to be
+	if !cfg.vsync {
+		wglSwapIntervalEXT(0);
 	}
-
-	log("\tLoading shader [%]", path);
-	string_reset(*shader.text);
-	shader.text = sprint(buffer);
-	shader.gl_handle   = get_shader_program(buffer);
 }
 
 set_shader :: (shader := ShaderSolid.Color) {
 	if shader== {
 		case .Color; 		set_shader_for_color(true);
 		case .ColorNoBlend; set_shader_for_color(false);
-
-		//@OPTIMIZE this smoke shader has HORRIBLE performance.
-		// went from 900fps -> 200 fps 
-		//case .Smoke;
-		//	if context.simp.current_shader != *shader_smoke {
-		//        immediate_set_shader(*shader_smoke);
-		//        set_projection();
-//
-		//	    t := cast(float32)seconds_since_init();
-		//	    set_uniform(*shader_smoke, "time", t);
-		//    }
 	}
 }
 
 set_shader :: (texture : *Texture, shader := ShaderTexture.Default) {
 	assert(texture != null);
 	set_shader_for_images(texture);
-
-	/* @CLEAN
-	if shader== {
-		case .Default;
-			set_shader_for_images(texture);
-
-		case .PalletTint;
-			immediate_flush();
-			if context.simp.current_shader != *shader_pallet_tint {
-				immediate_set_shader(*shader_pallet_tint);
-		        set_projection();
-		    }
-
-	        tx_loc_main := glGetUniformLocation(shader_pallet_tint.gl_handle, "u_diffuse_texture");
-
-		    if tx_loc_main < 0 {
-		        log_error("Unable to find 'diffuse_texture' in the current shader.");
-		        return;
-		    }
-
-		    glActiveTexture(GL_TEXTURE0);
-		    glBindTexture(GL_TEXTURE_2D, texture.gl_handle);  // Bind handle to slot 0.
-		    glUniform1i(tx_loc_main, 0);
-
-		    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-
-	        tx_loc_pallet := glGetUniformLocation(shader_pallet_tint.gl_handle, "u_pallet");
-
-		    if tx_loc_pallet < 0 {
-		        log_error("Unable to find 'u_pallet' in the current shader.");
-		        return;
-		    }
-
-		    //@TODO hard coded GUID
-		    pallet_guid := gfx_get_pallet_guid();
-		    pallet := get_texture(pallet_guid);
-		    glActiveTexture(GL_TEXTURE0 + 1);
-		    glBindTexture(GL_TEXTURE_2D, pallet.texture.gl_handle);
-		    glUniform1i(tx_loc_pallet, 1);
-
-		    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-	}
-	*/
-}
-
-set_uniform :: (shader: *Shader, name: *u8, value : float) {
-    loc := glGetUniformLocation(shader.gl_handle, name);
-    if loc >= 0  glUniform1f(loc, value);
-}
-
-set_attribute :: (shader: *Shader, name: *u8, value : Vector4) {
-    loc := glGetAttribLocation(shader.gl_handle, name);
-    if loc >= 0  glUniform4f(loc, value.x, value.y, value.z, value.w);
 }
 
 draw_square :: (pos_window : Vector2, size : Vector2, color : Vector4, type := ShaderSolid.Color) {
@@ -269,8 +153,8 @@ draw_sprite :: (sprite : *Sprite, window_pos : Vector2, scale := Vector2.{1,1}, 
     uv3x := Vector2.{subX / texW, (subY+subH) / texH};
 
     ws := ifx use_window_scale then get_window_aspect_scale() else 1.;
-    h := Vector2.{frame.coords.w * .5 * ws * scale.x * g_app.forced_window_scale_x, 0};
-    v := Vector2.{0, frame.coords.h * .5 * ws * scale.y * g_app.forced_window_scale_y};
+    h := Vector2.{frame.coords.w * .5 * ws * scale.x * app.forced_window_scale_x, 0};
+    v := Vector2.{0, frame.coords.h * .5 * ws * scale.y * app.forced_window_scale_y};
 
     if sprite.default_flip_x	h *= -1;
     if sprite.flip_x			h *= -1;
