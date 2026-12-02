@@ -1,35 +1,50 @@
-// gfx.jai - 28 Sept 2025
+// gfx.jai 
+// 2 Dec 2026
 
+// Colors
+WHITE 		:: Vector4.{1,1,1,1};
+GREY 		:: Vector4.{.5,.5,.5,1};
+BLACK 		:: Vector4.{0,0,0,1};
+RED 		:: Vector4.{1,0,0,1};
+ORANGE 		:: Vector4.{1,.5,0,1};
+GREEN 		:: Vector4.{0,1,0,1};
+BLUE 		:: Vector4.{0,0,1,1};
+MAGENTA 	:: Vector4.{1,0,1,1};
+YELLOW 		:: Vector4.{1,1,0,1};
+CYAN 		:: Vector4.{0,1,1,1};
+
+
+//@CLEAN
 // Texture asset GUID that we pull our colors from.
-GUID_PALLETS :: string.[
-	"T_pallet_0",
-	"T_pallet_lost",
-	"T_pallet_lost2",
-	"T_pallet_pico9",
-	"T_pallet_pink"
-];
-gfx_pallet_index := 0;
-
-gfx_get_pallet_guid :: () -> string {
-	return GUID_PALLETS[gfx_pallet_index];
-}
-
-gfx_cycle_pallet :: () {
-	gfx_pallet_index = gfx_pallet_index+1;
-	if(gfx_pallet_index >= GUID_PALLETS.count) {
-		gfx_pallet_index = 0;
-	}
-}
+//GUID_PALLETS :: string.[
+//	"T_pallet_0",
+//	"T_pallet_lost",
+//	"T_pallet_lost2",
+//	"T_pallet_pico9",
+//	"T_pallet_pink"
+//];
+//gfx_pallet_index := 0;
+//
+//gfx_get_pallet_guid :: () -> string {
+//	return GUID_PALLETS[gfx_pallet_index];
+//}
+//
+//gfx_cycle_pallet :: () {
+//	gfx_pallet_index = gfx_pallet_index+1;
+//	if(gfx_pallet_index >= GUID_PALLETS.count) {
+//		gfx_pallet_index = 0;
+//	}
+//}
 
 ShaderSolid :: enum u32 {
 	Color;
 	ColorNoBlend;
-	Smoke;
+	//Smoke; @CLEAN
 }
 
 ShaderTexture :: enum u32 {
 	Default;
-	PalletTint;
+	//PalletTint; @CLEAN
 }
 
 shader_smoke := Shader.{
@@ -72,22 +87,24 @@ set_shader :: (shader := ShaderSolid.Color) {
 
 		//@OPTIMIZE this smoke shader has HORRIBLE performance.
 		// went from 900fps -> 200 fps 
-		case .Smoke;
-			if context.simp.current_shader != *shader_smoke {
-		        immediate_set_shader(*shader_smoke);
-		        set_projection();
-
-			    t := cast(float32)seconds_since_init();
-			    set_uniform(*shader_smoke, "time", t);
-		    }
+		//case .Smoke;
+		//	if context.simp.current_shader != *shader_smoke {
+		//        immediate_set_shader(*shader_smoke);
+		//        set_projection();
+//
+		//	    t := cast(float32)seconds_since_init();
+		//	    set_uniform(*shader_smoke, "time", t);
+		//    }
 	}
 }
 
 set_shader :: (texture : *Texture, shader := ShaderTexture.Default) {
 	assert(texture != null);
+	set_shader_for_images(texture);
+
+	/* @CLEAN
 	if shader== {
 		case .Default;
-			assert(texture != null);
 			set_shader_for_images(texture);
 
 		case .PalletTint;
@@ -128,6 +145,7 @@ set_shader :: (texture : *Texture, shader := ShaderTexture.Default) {
 		    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 	}
+	*/
 }
 
 set_uniform :: (shader: *Shader, name: *u8, value : float) {
@@ -159,15 +177,12 @@ draw_box :: (box : Box, color : Vector4, thickness := 2.) {
 	draw_square(.{box.x, box.y-box.h/2}, .{box.w, t}, color);
 }
 
-draw_rect :: (r : Rect, color : Vector4)
-{
+draw_rect :: (r : Rect, color : Vector4) {
 	draw_square(.{r.x+r.w/2.,r.y+r.h/2.}, .{r.w, r.h}, color);
 }
 
 // mostly copied from GetRect/color_picker.jai, draw_hsv_circle()
-draw_circle :: (center_window : Vector2, radius_outer : float, radius_inner : float = 0, color : Vector4,
-		percent_begin := 0.) 
-{
+draw_circle :: (center_window : Vector2, radius_outer : float, radius_inner : float = 0, color : Vector4, percent_begin := 0.) {
 	set_shader();
 	NUM_SEGMENTS :: 16;
 	last_p0, last_p1: Vector2 = ---;

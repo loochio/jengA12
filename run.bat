@@ -2,7 +2,6 @@
 setlocal
 
 set PARAMS=%*
-
 E:\dev\jai\jai-beta-2-017\jai\bin\jai.exe .\build.jai - %PARAMS%
 
 if %errorlevel% neq 0 (
@@ -10,6 +9,10 @@ if %errorlevel% neq 0 (
 	exit /b %errorlevel%
 )
 
-.\GameF.exe
+echo ~~~~~~~~~~~~~~~~~~~~~~~~
+echo 	Successful Compile
+echo ~~~~~~~~~~~~~~~~~~~~~~~~
+
+.\gamei.exe
 
 endlocal

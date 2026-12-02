@@ -3,7 +3,7 @@
 
 
 main_cfg := EngineConfig.{
-	name = "structured",
+	name = "gamei",
 	x = 300,
 	y = 100,
 	window_width = 640,

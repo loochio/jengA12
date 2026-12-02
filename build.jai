@@ -2,7 +2,7 @@
 // 13 Sept 2025
 // compiled with jai v0.2.017 (22 Aug 2025)
 
-EXE_NAME := "GameF";
+EXE_NAME := "gamei";
 OUTPUT_PATH := "";
 
 TARGET_PLUGIN_GAME :: #string DONE

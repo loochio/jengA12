@@ -35,10 +35,11 @@ EngineConfig :: struct {
 
 	asset_folder : string;
 	img_folder := "img";
-	
+
 	font : string;
 	fps := 144;
 	vsync := true;
+
 	plugins : [] EnginePlugin;
 	startup_plugin : string;
 }
@@ -113,24 +114,10 @@ root_path : string;
 asset_path : string;
 img_path : string;
 
-
 Camera :: struct {
 	position : Vector2;
 	zoom := 1.0;
 }
-
-// Colors
-WHITE 		:: Vector4.{1,1,1,1};
-GREY 		:: Vector4.{.5,.5,.5,1};
-BLACK 		:: Vector4.{0,0,0,1};
-RED 		:: Vector4.{1,0,0,1};
-ORANGE 		:: Vector4.{1,.5,0,1};
-GREEN 		:: Vector4.{0,1,0,1};
-BLUE 		:: Vector4.{0,0,1,1};
-MAGENTA 	:: Vector4.{1,0,1,1};
-YELLOW 		:: Vector4.{1,1,0,1};
-CYAN 		:: Vector4.{0,1,1,1};
-
 
 engine_init :: (cfg : EngineConfig) {
 	log("Initializing ENGINE core\n");
@@ -1623,7 +1610,7 @@ tilegrid_shift_layer_down :: (tg : *TileGrid, layer : s64) -> (changed:bool, new
 	return true, layer-1;
 }
 
-draw_tilemap :: (tilemap_id : s64, slice : u8, window_pos : Vector2, scale := Vector2.{1,1}, shader := ShaderTexture.PalletTint, tint := WHITE, use_window_scale := true) {
+draw_tilemap :: (tilemap_id : s64, slice : u8, window_pos : Vector2, scale := Vector2.{1,1}, shader := ShaderTexture.Default, tint := WHITE, use_window_scale := true) {
 	tm := get_tilemap(tilemap_id);
 	assert(is_valid(tm.texture_guid));
 	texture_asset := get_texture(tm.texture_guid);
@@ -1753,7 +1740,9 @@ terminal_init :: () {
 	});
 
 	terminal_register("shader_init", (args: .. Any) { shader_init(); } );
-	terminal_register("cycle_pallet", (args: .. Any) { gfx_cycle_pallet(); } );
+
+	//@CLEAN
+	//terminal_register("cycle_pallet", (args: .. Any) { gfx_cycle_pallet(); } );
 }
 
 terminal_deinit :: () {
