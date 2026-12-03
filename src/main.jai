@@ -13,16 +13,15 @@ main_cfg := EngineConfig.{
 	world_height = 480,
 
 	font = "OpenSans-BoldItalic.ttf",
-	asset_folder = "assets",
 
 	vsync = false,
 	fps = 144,
 	
-	//@CLEAN
 	//startup_plugin = STARTUP_PLUGIN, // defined in build.jai
 	plugins = EnginePlugin.[
+		PLUGIN_RECURSE,
 		PLUGIN_DEMO,
-		PLUGIN_DEMO2
+		PLUGIN_DEMO2,
 	],
 };
 
@@ -33,3 +32,4 @@ main :: () {
 #load "engine/engine.jai";
 #load "demo.jai";
 #load "demo2.jai";
+#load "game_recurse.jai";

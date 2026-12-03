@@ -36,8 +36,9 @@ EngineConfig :: struct {
 	y := 0;
 	bg_color := WHITE;
 
-	asset_folder : string;
-	img_folder := "img";
+	//@TODO needs a bit of cleanup with how we're combining these paths across the project
+	asset_folder := "assets";
+	img_folder := "/img";
 
 	font : string;
 	fps := 144;
