@@ -18,7 +18,7 @@ engine_ui_set_theme :: () {
 
 engine_ui_resize :: () {
 	app.font_height = cast(s64)(app.height * app.font_factor);
-	app.font = get_font_at_size(asset_path, cfg.font, app.font_height);
+	app.font = get_font_at_size(paths.asset, cfg.font, app.font_height);
     assert(app.font != null);
 }
 

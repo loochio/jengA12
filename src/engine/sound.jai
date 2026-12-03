@@ -19,6 +19,14 @@ SoundAsset :: struct {
 
 SOUNDS_EXT :: "sfxasset";
 
+sound_init :: () {
+	JaiSound.sound_player_init(.{update_from_a_thread = true});
+}
+
+sound_update :: () {
+	JaiSound.update();
+}
+
 is_valid :: (sfx : *SoundAsset) -> bool {
 	return is_valid(sfx.guid);
 }
@@ -100,7 +108,7 @@ sound_load :: (filename : string) -> *SoundAsset{
 }
 
 load_raw_sound :: (name: string) -> Sound_Data {
-    path := tprint("%/sound/%", asset_path, name);
+    path := tprint("%/sound/%", paths.asset, name);
     return load_audio_file(path);
 }
 
@@ -159,9 +167,5 @@ toggle_mute :: () {
 		sound.mute = true;
 		set_master_volume(0);
 	}
-}
-
-sound_update :: () {
-	JaiSound.update();
 }
 

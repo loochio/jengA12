@@ -22,5 +22,5 @@ game_tick :: (dt : float) {
 }
 
 game_render :: (dt : float) {
-
+	draw_square(.{100,100}, .{25,25}, GREEN);
 }

@@ -17,6 +17,7 @@
 #import "Simp";
 #import "GL";
 
+#load "paths.jai";
 #load "math.jai";
 #load "util.jai";
 #load "memory.jai";
@@ -110,21 +111,24 @@ engine_init :: (in_config : EngineConfig) {
 	log("Initializing ENGINE core\n");
 
 	cfg = in_config;
-	paths_init();
-	
 	app.width = cfg.window_width;
 	app.height = cfg.window_height;
+	
+	app.type = create_window(window_name=cfg.name, 
+		width=app.width, 
+		height=app.height,
+		window_x = cfg.x, 
+		window_y = cfg.y);
+
+	paths_init();
+
 	resize_viewport();
 	ui_setup();
 
-	app.type = create_window(window_name=cfg.name, 
-		width=app.width, height=app.height,
-		window_x = cfg.x, window_y = cfg.y);
-
 	set_render_target(app.type);
-	
 	gfx_init();
-	sound_player_init(.{update_from_a_thread = true});
+
+	sound_init();
 	assets_init();
 	terminal_init();
 	set_plugin(cfg.startup_plugin);
@@ -148,6 +152,12 @@ engine_init :: (in_config : EngineConfig) {
 
 	    if app.quit continue;
 
+    	// time updates
+    	time_now := cast(float) seconds_since_init();
+		app.time_dt = min(time_now - app.time_prev, app.TIME_DT_MAX);
+		app.time_prev = time_now;
+    	app.fps = 1.0 / app.time_dt;
+
 		// window resizing
 		for get_window_resizes() {
             update_window(it.window);
@@ -163,14 +173,7 @@ engine_init :: (in_config : EngineConfig) {
             }
         }
     	update_mouse();
-    	sound_update();
 
-    	// time updates
-    	time_now := cast(float) seconds_since_init();
-		app.time_dt = min(time_now - app.time_prev, app.TIME_DT_MAX);
-		app.time_prev = time_now;
-    	app.fps = 1.0 / app.time_dt;
-    	
     	// UI UPDATE - All UI rendering/polling needs to be handled after this point
     	app.ui_hit_this_frame = false;
 		ui_per_frame_update(app.type, xx app.width, xx app.height, time_now);
@@ -180,22 +183,19 @@ engine_init :: (in_config : EngineConfig) {
 	    app.input_mod_alt = is_input_down(.ALT);
 	    app.input_mod_shift = is_input_down(.SHIFT);
 
-		if is_input_pressed(96 /*`*/)  	{ 
-			g_terminal.enabled = !g_terminal.enabled;
-			g_terminal.id += 1;
-		}
+    	sound_update();
 
-    	//@TODO feels hacky, we're only doing this to block kb input
-    	if !g_terminal.enabled {
-    		app.active_plugin.proc_tick(app.time_dt);
-    	}
+   		app.active_plugin.proc_tick(app.time_dt);
 
 		// ~~~ rendering ~~~ 
 		{
 			c := cfg.bg_color;
 			clear_render_target(c.x, c.y, c.z, c.w);
+
 			app.active_plugin.proc_render(app.time_dt);
 			debug_rendering();
+			terminal_render(app.time_dt);
+
 			swap_buffers(app.type);
 		}
 
@@ -310,13 +310,13 @@ AssetManager :: struct {
 
 
 assets_init :: () {
-	log("Loading ALL available assets | dir=%\n", asset_path);
+	log("Loading ALL available assets | dir=%\n", paths.asset);
 
 	init(*assets.texture_table, MAX_ASSETS_TEXTURES);
 	init(*assets.sprite_table, MAX_ASSETS_SPRITES);
 	init(*assets.sounds_table, MAX_ASSETS_SOUNDS);
 
-	files := file_list(asset_path);
+	files := file_list(paths.asset);
 	for files {
 		path := parse_path(it);
 		assert(path.words.count > 0);
@@ -446,7 +446,7 @@ texture_load_from_src :: (tx : *TextureAsset) {
 }
 
 load_raw_texture :: (name : string, out : *Texture) -> bool{
-	path := tprint("%/%", img_path, name);
+	path := tprint("%/%", paths.img, name);
 	return texture_load_from_file(out, path);
 }
 
@@ -749,48 +749,7 @@ debug_rendering :: () {
 		}
 	}
 
-	if g_terminal.enabled {
-		k := app.height * .1;
-		w := cast(float)app.width;
-		r := get_rect(0, 0, w, app.font.character_height*1.35);
-		text_theme := app.theme.text_input_theme;
-		text_theme.alignment = .Left;
-		text_theme.font = app.font;
-		action, input := text_input(r, 
-			g_terminal.prompt, 
-			*text_theme, 
-			identifier=g_terminal.id, 
-			input_action=.ACTIVATE, 
-			auto_complete=g_terminal.auto_complete);
-
-		// process console cheats
-		if action & .ENTERED  {
-			g_terminal.id += 1;
-			g_terminal.prompt = "";
-			found, cmd, args := split_from_left(input, " ");
-
-			//@TODO clean up the ugly duplicated code
-			//@OPTIMIZE faster lookup with a hash map
-			if found {
-				for g_terminal.cmds { 
-					if cmd == it.cmd {
-						it.proc(args); 
-						g_terminal.enabled = false;
-						break;
-					}
-				}
-			}
-			else {
-				for g_terminal.cmds { 
-					if input == it.cmd {
-						 it.proc(); 
-						 g_terminal.enabled = false;
-						 break;
-					}
-				}
-			}
-		}
-	}
+	
 }
 
 // ~~~~~ Terminal ~~~~~
@@ -807,7 +766,7 @@ EngineTerminal :: struct {
 	id : s64;
 	auto_complete := Auto_Complete.{terminal_cmds_auto_complete, null};
 }
-g_terminal : EngineTerminal;
+terminal : EngineTerminal;
 
 TerminalCmdProc :: #type (args: .. Any);
 
@@ -815,7 +774,7 @@ terminal_cmds_auto_complete :: (input: string, data: *void) -> (results: [] stri
     results: [..] string;
     longest_match_length := 0;
     #if DEVELOPER {
-    	for g_terminal.cmds {
+    	for terminal.cmds {
 	        count := begins_with_count(it.cmd, input);
 	        if count == input.count {
 	            array_add(*results, it.cmd);
@@ -839,16 +798,15 @@ begins_with_count :: (str: string, prefix: string) -> int {
     return prefix.count;
 }
 
-
 terminal_register :: (cmd : string, proc : TerminalCmdProc) {
 	// skip duplicates
-	for g_terminal.cmds { 
+	for terminal.cmds { 
 		if it.cmd == cmd 
 			return; 
 	}
 
 	result := TerminalCommand.{ cmd, proc };
-	array_add(*g_terminal.cmds, result);
+	array_add(*terminal.cmds, result);
 }
 
 terminal_unregister :: (cmd : string)
@@ -865,7 +823,7 @@ terminal_init :: () {
 
 	terminal_register("help", (args: .. Any) {
 		print("Registered Commands\n");
-		for g_terminal.cmds {
+		for terminal.cmds {
 			log("\t%\n", it.cmd);
 		}
 	});
@@ -889,7 +847,57 @@ terminal_init :: () {
 }
 
 terminal_deinit :: () {
-	for g_terminal.cmds {
+	for terminal.cmds {
 		terminal_unregister(it.cmd);
+	}
+}
+
+terminal_render :: (dt : float) {
+	if is_input_pressed(96 /*`*/)  	{ 
+		terminal.enabled = !terminal.enabled;
+		terminal.id += 1;
+	}
+
+	if !terminal.enabled return;
+
+	k := app.height * .1;
+	w := cast(float)app.width;
+	r := get_rect(0, 0, w, app.font.character_height*1.35);
+	text_theme := app.theme.text_input_theme;
+	text_theme.alignment = .Left;
+	text_theme.font = app.font;
+	action, input := text_input(r, 
+		terminal.prompt, 
+		*text_theme, 
+		identifier=terminal.id, 
+		input_action=.ACTIVATE, 
+		auto_complete=terminal.auto_complete);
+
+	// process console cheats
+	if action & .ENTERED  {
+		terminal.id += 1;
+		terminal.prompt = "";
+		found, cmd, args := split_from_left(input, " ");
+
+		//@TODO clean up the ugly duplicated code
+		//@OPTIMIZE faster lookup with a hash map
+		if found {
+			for terminal.cmds { 
+				if cmd == it.cmd {
+					it.proc(args); 
+					terminal.enabled = false;
+					break;
+				}
+			}
+		}
+		else {
+			for terminal.cmds { 
+				if input == it.cmd {
+					 it.proc(); 
+					 terminal.enabled = false;
+					 break;
+				}
+			}
+		}
 	}
 }
