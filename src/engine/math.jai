@@ -1,6 +1,8 @@
 // math.jai - common math util, collisions
 // 2 Dec 2026
 
+EPS_HIGH 	:: 0.0001;
+EPS_LOW 	:: 0.01;
 
 Box :: struct {
 	x : float = 0;
@@ -131,9 +133,17 @@ linear_move :: (position : *Vector2, velocity : *Vector2, dt : float) {
 }
 
 is_nearly_zero :: (value : float) -> bool {
-	return value < EPSILON && value > -EPSILON;
+	return value < EPS_HIGH && value > -EPS_HIGH;
+}
+
+is_nearly_zero :: (value : float64) -> bool {
+	return value < EPS_HIGH && value > -EPS_HIGH;
 }
 
 is_nearly_equal :: (a : float, b : float) -> bool {
+	return is_nearly_zero(a - b);
+}
+
+is_nearly_equal :: (a : float64, b : float64) -> bool {
 	return is_nearly_zero(a - b);
 }

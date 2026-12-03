@@ -40,6 +40,7 @@ sound_free :: (sfx : *SoundAsset) {
 	string_reset(*sfx.path);
 	string_reset(*sfx.source_path);
 
+	// note
 	// sfx.sound Sound_Data gets cleaned up by the SoundPlayer module.
 }
 
@@ -107,13 +108,14 @@ sound_load :: (filename : string) -> *SoundAsset{
 	return sfx;
 }
 
-load_raw_sound :: (name: string) -> Sound_Data {
+sound_load_from_file :: (name: string) -> Sound_Data {
+	//@TODO move this "sound" hardcoding to paths
     path := tprint("%/sound/%", paths.asset, name);
     return load_audio_file(path);
 }
 
 sound_resolve :: (sfx : *SoundAsset) {
-	sfx.sound = load_raw_sound(sfx.source_path);
+	sfx.sound = sound_load_from_file(sfx.source_path);
 	assert(sfx.sound.loaded, "Sound data was not loaded, path=%", sfx.path);
 }
 
@@ -124,31 +126,31 @@ sound_set_guid :: (sfx : *SoundAsset, guid : string) {
 	sfx.path = sprint("%/%.%", cfg.asset_folder, guid, SOUNDS_EXT);
 }
 
-get_sound :: (guid : string) -> *SoundAsset {
-	success, result := table_find_new(*assets.sounds_table, guid);
+sound_get :: (guid : string) -> *SoundAsset {
+	success, result := table_find(*assets.sounds_table, guid);
 	assert(success, "%", guid);
 	assert(result != null);
 	return result;
 }
 
-play_sound :: (guid : string) -> *Sound_Stream {
-	sfx := get_sound(guid);
-	return play_sound(sfx);
+sound_play :: (guid : string) -> *Sound_Stream {
+	sfx := sound_get(guid);
+	return sound_play(sfx);
 }
 
-play_sound :: (sfx : *SoundAsset) -> *Sound_Stream {
-	return play_sound(*sfx.sound);
+sound_play :: (sfx : *SoundAsset) -> *Sound_Stream {
+	return sound_play(*sfx.sound);
 }
 
 //@TODO need play_sound_random(pitch_min, pitch_max, vol_min, vol_max)
-play_sound :: (data: *Sound_Data, category := Sound_Category.GENERAL_SFX) -> *Sound_Stream  {
+sound_play :: (data: *Sound_Data, category := Sound_Category.GENERAL_SFX) -> *Sound_Stream  {
 	assert(data.loaded, "Sound data was not loaded");
     stream := JaiSound.make_stream(data, category);
     start_playing(stream);
     return stream;
 }
 
-play_music :: (data: *Sound_Data) {
+sound_play_music :: (data: *Sound_Data) {
 	assert(sound.music_stream == null);
 	sound.music_stream = JaiSound.make_stream(data, .MUSIC);
 	set_repeating(sound.music_stream, true);
@@ -156,7 +158,7 @@ play_music :: (data: *Sound_Data) {
     start_playing(sound.music_stream);
 }
 
-toggle_mute :: () {
+sound_mute_toggle :: () {
 	if sound.mute {
 		log("~~~ Sound UNMUTED ~~~\n");
 		sound.mute = false;

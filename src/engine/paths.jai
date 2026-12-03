@@ -10,6 +10,11 @@ EnginePaths :: struct {
 paths := EnginePaths.{};
 
 paths_init :: () {
+
+	//@TODO lots to be desired here
+	// Folder names can be pulled from an .ini file.
+	// Create that folder if it does not exist
+
 	paths.exe = get_path_of_running_executable();
 	paths.root = path_strip_filename(paths.exe);
 	paths.asset = join(paths.root, cfg.asset_folder);

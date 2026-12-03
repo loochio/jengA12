@@ -1,7 +1,6 @@
 // tilemap.jai
 // 2 Dec 2026
 
-
 // TileGrid layout of indices, represents the object that exists in the world
 // id is mapped to a unique Tilemap
 // index is looked up in a TileMap, Tilemap translates index to tex slice
@@ -33,10 +32,16 @@ TileMap :: struct {
 
 MAX_TILEGRID_CELLS :: 128;
 MAX_TILEMAPS :: 32;
+
 tilemaps : Table(s64, TileMap);
 
 tilemaps_init :: () {
-	init(*tilemaps, MAX_TILEMAPS);
+	//@TODO remove tilemaps from global state.
+	// init that Table in this function and return it here.
+	// let the caller manage that Table state.
+	//init(*tilemaps, MAX_TILEMAPS);
+
+	tilemaps = .{};
 
 	// hard assign these to IDs for serialization
 	tilemaps_add("T_tm_grid", 1);

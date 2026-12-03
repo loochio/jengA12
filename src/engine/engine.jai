@@ -14,8 +14,6 @@
 
 #import "Window_Creation";
 #import "Input";
-#import "Simp";
-#import "GL";
 
 #load "paths.jai";
 #load "math.jai";
@@ -111,27 +109,24 @@ engine_init :: (in_config : EngineConfig) {
 	log("Initializing ENGINE core\n");
 
 	cfg = in_config;
-	app.width = cfg.window_width;
-	app.height = cfg.window_height;
 	
 	app.type = create_window(window_name=cfg.name, 
-		width=app.width, 
-		height=app.height,
-		window_x = cfg.x, 
+		width =cfg.window_width,
+		height =cfg.window_height,
+		window_x = cfg.x,
 		window_y = cfg.y);
 
+	app.width = cfg.window_width;
+	app.height = cfg.window_height;
+	app_resize_viewport();
+
 	paths_init();
-
-	resize_viewport();
 	ui_setup();
-
-	set_render_target(app.type);
-	gfx_init();
-
+	gfx_init(app.type);
 	sound_init();
 	assets_init();
 	terminal_init();
-	set_plugin(cfg.startup_plugin);
+	plugin_init_default();
 
 	// engine_tick :: ()
 	while !app.quit {
@@ -168,7 +163,7 @@ engine_init :: (in_config : EngineConfig) {
 
                 if should_reinit {
                 	engine_ui_resize();
-                	resize_viewport();
+                	app_resize_viewport();
                 }
             }
         }
@@ -210,10 +205,10 @@ engine_init :: (in_config : EngineConfig) {
 	log("Teardown ENGINE core\n");
 	sound_player_shutdown();
 	app.active_plugin.proc_deinit();
-	assets_reset();
+	assets_deinit();
 }
 
-set_plugin :: (plugin : string) {
+plugin_init :: (plugin : string) {
 	prev := app.active_plugin;
 	for cfg.plugins {
 		if plugin == it.name {
@@ -223,11 +218,17 @@ set_plugin :: (plugin : string) {
 	}
 
 	if prev != null {
-		log("Plugin exiting from [%]\n", prev);
+		log("-Plugin [%] - DEINIT\n", prev.name);
 		prev.proc_deinit();
 	}
 
+	log("+Plugin [%] - INIT\n", app.active_plugin.name);
 	app.active_plugin.proc_init();
+}
+
+plugin_init_default :: () {
+	assert(cfg.plugins.count > 0);
+	plugin_init(cfg.plugins[0].name);
 }
 
 is_input_pressed :: (key : Key_Code, consume_input := false) -> bool {
@@ -248,8 +249,8 @@ is_input_released :: (key : Key_Code) -> bool {
 	return input_button_states[key] & .END != 0;
 }
 
-resize_viewport :: () {
-	if !app.height return;
+app_resize_viewport :: () {
+	if app.height == 0 return;
 
 	app.aspect = app.width / cast(float)app.height;
 	app.center = Vector2.{app.width/2., app.height/2.};
@@ -294,8 +295,6 @@ MAX_ASSETS_TEXTURES :: MAX_ASSETS_DEFAULT;
 MAX_ASSETS_SPRITES 	:: MAX_ASSETS_DEFAULT;
 MAX_ASSETS_SOUNDS 	:: MAX_ASSETS_DEFAULT;
 
-assets : AssetManager;
-
 AssetManager :: struct {
 	//@TODO do we get rid of the Pool since we have this Table now?
 	textures : Pool(TextureAsset, MAX_ASSETS_TEXTURES); 
@@ -307,14 +306,16 @@ AssetManager :: struct {
 	sounds : Pool(SoundAsset, MAX_ASSETS_SOUNDS);
 	sounds_table : Table(string, *SoundAsset);
 }
-
+assets : AssetManager;
 
 assets_init :: () {
 	log("Loading ALL available assets | dir=%\n", paths.asset);
+	assets = .{};
 
-	init(*assets.texture_table, MAX_ASSETS_TEXTURES);
-	init(*assets.sprite_table, MAX_ASSETS_SPRITES);
-	init(*assets.sounds_table, MAX_ASSETS_SOUNDS);
+	//@CLEAN
+	//init(*assets.texture_table, MAX_ASSETS_TEXTURES);
+	//init(*assets.sprite_table, MAX_ASSETS_SPRITES);
+	//init(*assets.sounds_table, MAX_ASSETS_SOUNDS);
 
 	files := file_list(paths.asset);
 	for files {
@@ -335,7 +336,7 @@ assets_init :: () {
 	tilemaps_init();
 }
 
-assets_reset :: () {
+assets_deinit :: () {
 	log("Resetting Asset Management\n");
 
 	tilemaps_deinit();
@@ -368,7 +369,7 @@ is_valid :: (tx : *TextureAsset) -> bool {
 }
 
 get_texture :: (guid : string) -> *TextureAsset {
-	success, result := table_find_new(*assets.texture_table, guid);
+	success, result := table_find(*assets.texture_table, guid);
 	assert(success, "GUID not found: %", guid);
 	return result;
 }
@@ -522,7 +523,7 @@ is_valid :: (sprite : *Sprite) -> bool {
 }
 
 get_sprite :: (guid : string) -> *Sprite {
-	success, result := table_find_new(*assets.sprite_table, guid);
+	success, result := table_find(*assets.sprite_table, guid);
 	assert(success, "%", guid);
 	return result;
 }
@@ -817,12 +818,8 @@ terminal_unregister :: (cmd : string)
 terminal_init :: () {
 	#if !DEVELOPER return;
 
-	terminal_register("toggle_ui", (args: .. Any) { app.debug_ui_enabled = !app.debug_ui_enabled; });
-	terminal_register("toggle_mute", (args: .. Any) { toggle_mute(); });
-	terminal_register("fps", (args: .. Any) {  cfg.fps = ifx cfg.fps == -1 then 144 else -1; });
-
 	terminal_register("help", (args: .. Any) {
-		print("Registered Commands\n");
+		log("Registered Commands");
 		for terminal.cmds {
 			log("\t%\n", it.cmd);
 		}
@@ -832,18 +829,26 @@ terminal_init :: () {
 		if args.count == 1 {
 			arg := args[0];
 			name := tprint("%", arg);
-			set_plugin(name); 
+			plugin_init(name); 
 		}
 	});
 
-	terminal_register("game", (args: .. Any) { set_plugin("game"); } );
-	terminal_register("edit", (args: .. Any) { set_plugin("editor"); } );
-	terminal_register("assets", (args: .. Any) { set_plugin("assets"); } );
+	terminal_register("plugin_list", (args: .. Any) { 
+		log("Registered plugins:");
+		for cfg.plugins {
+			log("\t%", it.name);
+		}
+	});
 
 	terminal_register("assets_reload", (args: .. Any) { 
-		assets_reset();
+		assets_deinit();
 		assets_init();
 	});
+
+	terminal_register("toggle_ui", (args: .. Any) { app.debug_ui_enabled = !app.debug_ui_enabled; });
+	terminal_register("mute", (args: .. Any) { sound_mute_toggle(); });
+	terminal_register("fps_limit", (args: .. Any) {  cfg.fps = ifx cfg.fps == -1 then 144 else -1; });
+
 }
 
 terminal_deinit :: () {

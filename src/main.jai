@@ -1,7 +1,6 @@
 // main.jai 
 //2 Dec 2026 - engine restructuring experiment
 
-
 main_cfg := EngineConfig.{
 	name = "gamei",
 	x = 300,
@@ -18,11 +17,12 @@ main_cfg := EngineConfig.{
 
 	vsync = false,
 	fps = 144,
-	//fps_unlimitted = false, //@TODO
 	
-	startup_plugin = STARTUP_PLUGIN, // defined in build.jai
+	//@CLEAN
+	//startup_plugin = STARTUP_PLUGIN, // defined in build.jai
 	plugins = EnginePlugin.[
-		PLUGIN_GAME
+		PLUGIN_DEMO,
+		PLUGIN_DEMO2
 	],
 };
 
@@ -31,4 +31,5 @@ main :: () {
 }
 
 #load "engine/engine.jai";
-#load "game.jai";
+#load "demo.jai";
+#load "demo2.jai";

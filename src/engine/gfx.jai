@@ -1,6 +1,9 @@
 // gfx.jai 
 // 2 Dec 2026
 
+#import "GL";
+#import "Simp";
+
 // Colors
 WHITE 		:: Vector4.{1,1,1,1};
 GREY 		:: Vector4.{.5,.5,.5,1};
@@ -23,7 +26,9 @@ ShaderTexture :: enum u32 {
 	Default;
 }
 
-gfx_init :: () {
+gfx_init :: (window_type : Window_Type) {
+	set_render_target(window_type);
+
 	//@TODO put behind a runtime config, not sure what that default value needs to be
 	if !cfg.vsync {
 		wglSwapIntervalEXT(0);

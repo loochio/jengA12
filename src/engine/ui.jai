@@ -1,7 +1,7 @@
 // ui.jai - housing all UI and HUD related logic
 // 2 Dec 2026
 
-#import "GetRect";
+using JaiUI :: #import "GetRect";
 
 ui_setup :: () {
 	// Necessary for GetRect
