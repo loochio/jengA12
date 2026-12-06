@@ -8,7 +8,7 @@ main_cfg := EngineConfig.{
 	window_width = 640,
 	window_height = 480,
 	aspect = 640. / 480.,
-	bg_color = Vector4.{0.11, 0.11, 0.11, 1},
+	clear_color = Vector4.{0.11, 0.11, 0.11, 1},
 	world_width = 640,
 	world_height = 480,
 
@@ -19,11 +19,13 @@ main_cfg := EngineConfig.{
 	
 	//startup_plugin = STARTUP_PLUGIN, // defined in build.jai
 	plugins = EnginePlugin.[
-		PLUGIN_RECURSE,
 		PLUGIN_DEMO,
+		PLUGIN_RECURSE,
 		PLUGIN_DEMO2,
-		PLUGIN_ASSETS,
-		PLUGIN_LEVEL_EDITOR,
+
+		//@TODO will reenable after imgui port
+		//PLUGIN_ASSETS,
+		//PLUGIN_LEVEL_EDITOR,
 	],
 };
 
@@ -35,5 +37,7 @@ main :: () {
 #load "demo.jai";
 #load "demo2.jai";
 #load "game_recurse.jai";
-#load "assets_editor.jai";
-#load "level_editor.jai";
+
+//@TODO renable once we finish porting to SDL + ImGUI
+//#load "assets_editor.jai"; 
+//#load "level_editor.jai";

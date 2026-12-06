@@ -22,5 +22,5 @@ demo2_tick :: (dt : float) {
 }
 
 demo2_render :: (dt : float) {
-	draw_square(.{300,300}, .{40,40}, RED);
+	gfx_draw_square(.{300,300}, .{40,40}, RED);
 }

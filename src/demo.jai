@@ -9,8 +9,14 @@ PLUGIN_DEMO :: EnginePlugin.{
 	proc_render = demo_render,
 };
 
+DemoState :: struct {
+	show_window := true;
+}
+demostate : DemoState;
+
 demo_init :: () {
 	log("++ Initializing DEMO from our plugin hook.");
+	demostate = .{};
 }
 
 demo_deinit :: () {
@@ -18,9 +24,10 @@ demo_deinit :: () {
 }
 
 demo_tick :: (dt : float) {
-
+	if demostate.show_window {
+		ImGui.ShowDemoWindow(*demostate.show_window);
+	}
 }
 
 demo_render :: (dt : float) {
-	draw_square(.{100,100}, .{25,25}, GREEN);
 }

@@ -2,7 +2,7 @@
 // 2 Dec 2026
 
 #import "GL";
-#import "Simp";
+//#import "Simp"; @CLEAN
 
 // Colors
 WHITE 		:: Vector4.{1,1,1,1};
@@ -26,53 +26,74 @@ ShaderTexture :: enum u32 {
 	Default;
 }
 
-gfx_init :: (window_type : Window_Type) {
-	set_render_target(window_type);
+//gfx_init :: (window_type : Window_Type) {
+//	set_render_target(window_type);
+//
+//	//@TODO put behind a runtime config, not sure what that default value needs to be
+//	if !cfg.vsync {
+//		wglSwapIntervalEXT(0);
+//	}
+//}
 
-	//@TODO put behind a runtime config, not sure what that default value needs to be
-	if !cfg.vsync {
-		wglSwapIntervalEXT(0);
-	}
+gfx_set_scissor :: (x0 : s32, y0 : s32, x1 : s32, y1 : s32) {
+	//@TODO SDL port
 }
 
-set_shader :: (shader := ShaderSolid.Color) {
-	if shader== {
-		case .Color; 		set_shader_for_color(true);
-		case .ColorNoBlend; set_shader_for_color(false);
-	}
+gfx_clear_scissor :: () {
+	//@TODO SDL port
 }
 
-set_shader :: (texture : *Texture, shader := ShaderTexture.Default) {
+gfx_set_shader :: (shader := ShaderSolid.Color) {
+	//@TODO SDL port
+	//if shader== {
+	//	case .Color; 		set_shader_for_color(true);
+	//	case .ColorNoBlend; set_shader_for_color(false);
+	//}
+}
+
+gfx_set_shader :: (texture : *Texture, shader := ShaderTexture.Default) {
 	assert(texture != null);
-	set_shader_for_images(texture);
+	//@TODO SDL port
+	//set_shader_for_images(texture);
 }
 
-draw_square :: (pos_window : Vector2, size : Vector2, color : Vector4, type := ShaderSolid.Color) {
-	set_shader(type);
+gfx_draw_tri :: () {
+	//@TODO SDL port
+}
+
+gfx_draw_quad :: () {
+	//@TODO SDL port
+}
+
+gfx_draw_square :: (pos_window : Vector2, size : Vector2, color : Vector4, type := ShaderSolid.Color) {
+	gfx_set_shader(type);
     h := Vector2.{size.x * .5, 0};
     v := Vector2.{0, size.y * .5};
 	p0 := pos_window - h - v;
     p1 := pos_window + h - v;
     p2 := pos_window + h + v;
     p3 := pos_window - h + v;
-    immediate_quad(p0, p1, p2, p3, color);
+
+    //@TODO SDL port
+    //immediate_quad(p0, p1, p2, p3, color);
+    gfx_draw_quad();
 }
 
-draw_box :: (box : Box, color : Vector4, thickness := 2.) {
+gfx_draw_box :: (box : Box, color : Vector4, thickness := 2.) {
 	t := thickness;
-	draw_square(.{box.x + box.w/2, box.y}, .{t, box.h}, color);
-	draw_square(.{box.x - box.w/2, box.y}, .{t, box.h}, color);
-	draw_square(.{box.x, box.y+box.h/2}, .{box.w, t}, color);
-	draw_square(.{box.x, box.y-box.h/2}, .{box.w, t}, color);
+	gfx_draw_square(.{box.x + box.w/2, box.y}, .{t, box.h}, color);
+	gfx_draw_square(.{box.x - box.w/2, box.y}, .{t, box.h}, color);
+	gfx_draw_square(.{box.x, box.y+box.h/2}, .{box.w, t}, color);
+	gfx_draw_square(.{box.x, box.y-box.h/2}, .{box.w, t}, color);
 }
 
-draw_rect :: (r : Rect, color : Vector4) {
-	draw_square(.{r.x+r.w/2.,r.y+r.h/2.}, .{r.w, r.h}, color);
-}
+//@TODO SDL port, remove
+//draw_rect :: (r : Rect, color : Vector4) {
+//	draw_square(.{r.x+r.w/2.,r.y+r.h/2.}, .{r.w, r.h}, color);
+//}
 
-// mostly copied from GetRect/color_picker.jai, draw_hsv_circle()
-draw_circle :: (center_window : Vector2, radius_outer : float, radius_inner : float = 0, color : Vector4, percent_begin := 0.) {
-	set_shader();
+gfx_draw_circle :: (center_window : Vector2, radius_outer : float, radius_inner : float = 0, color : Vector4, percent_begin := 0.) {
+	gfx_set_shader();
 	NUM_SEGMENTS :: 16;
 	last_p0, last_p1: Vector2 = ---;
 
@@ -88,8 +109,11 @@ draw_circle :: (center_window : Vector2, radius_outer : float, radius_inner : fl
 
         // omit percentage of the circle
         if (i != 0 && t > percent_begin) {
-        	immediate_triangle(to_vec3(last_p0), to_vec3(last_p1), to_vec3(p1), color, color, color);
-            immediate_triangle(to_vec3(last_p0), to_vec3(p1), to_vec3(p0), color, color, color);
+        	//@TODO SDL port
+        	//immediate_triangle(to_vec3(last_p0), to_vec3(last_p1), to_vec3(p1), color, color, color);
+        	//immediate_triangle(to_vec3(last_p0), to_vec3(p1), to_vec3(p0), color, color, color);
+        	gfx_draw_tri();
+        	gfx_draw_tri();
         }
 
         last_p0 = p0;
@@ -97,7 +121,7 @@ draw_circle :: (center_window : Vector2, radius_outer : float, radius_inner : fl
     }
 }
 
-draw_collider :: (collider : *Collider, window_pos : Vector2, win_size : Vector2) {
+gfx_draw_collider :: (collider : *Collider, window_pos : Vector2, win_size : Vector2) {
 	c := BLUE;
 	if collider.type == {
 		case .Dynamic; c = MAGENTA;
@@ -110,21 +134,21 @@ draw_collider :: (collider : *Collider, window_pos : Vector2, win_size : Vector2
 	if collider.shape== {
 		case .Circle; {
 			r := win_size.x;
-			draw_circle(p, radius_outer=r, radius_inner=r-2, color=c);
+			gfx_draw_circle(p, radius_outer=r, radius_inner=r-2, color=c);
 		}
 		case .Box; {
 			box := Box.{p.x, p.y, win_size.x, win_size.y};
-			draw_box(box, c);
+			gfx_draw_box(box, c);
 		}
 	}
 }
 
-draw_texture :: (texture : *Texture, window_pos : Vector2, scale := Vector2.{1,1}, outline := false, shader := ShaderTexture.Default, tint := WHITE) {
+gfx_draw_texture :: (texture : *Texture, window_pos : Vector2, scale := Vector2.{1,1}, outline := false, shader := ShaderTexture.Default, tint := WHITE) {
 	width := texture.width * scale.x;
 	height := texture.height * scale.y;
 
 	if outline {
-		draw_box(.{window_pos.x, window_pos.y, width, height}, RED);
+		gfx_draw_box(.{window_pos.x, window_pos.y, width, height}, RED);
 	}
 
 	h := Vector2.{width*.5, 0};
@@ -133,15 +157,18 @@ draw_texture :: (texture : *Texture, window_pos : Vector2, scale := Vector2.{1,1
     p1 := window_pos + h - v;
     p2 := window_pos + h + v;
     p3 := window_pos - h + v;
-	set_shader(texture, shader);
-    immediate_quad(p0, p1, p2, p3, tint);
+	gfx_set_shader(texture, shader);
+
+	//@TODO SDL port
+    //immediate_quad(p0, p1, p2, p3, tint);
+    gfx_draw_quad();
 }
 
-draw_sprite :: (sprite : *Sprite, window_pos : Vector2, scale := Vector2.{1,1}, use_window_scale := true) {
+gfx_draw_sprite :: (sprite : *Sprite, window_pos : Vector2, scale := Vector2.{1,1}, use_window_scale := true) {
 	if !sprite.initialized return;
 	if !sprite.visible return;
 
-	set_shader(sprite.texture, sprite.shader_type);
+	gfx_set_shader(sprite.texture, sprite.shader_type);
     
     texW := sprite.texture.width;
     texH := sprite.texture.height;
@@ -172,5 +199,10 @@ draw_sprite :: (sprite : *Sprite, window_pos : Vector2, scale := Vector2.{1,1}, 
     p3 := window_pos - h + v + sprite.offset;
 
     color := sprite.tint * sprite.tint_mult;
-    immediate_quad(p0, p1, p2, p3, color, uv0=uv0x, uv1=uv1x, uv2=uv2x, uv3=uv3x);
+
+    //@TODO SDL port
+    //immediate_quad(p0, p1, p2, p3, color, uv0=uv0x, uv1=uv1x, uv2=uv2x, uv3=uv3x);
+    gfx_draw_quad();
 }
+
+

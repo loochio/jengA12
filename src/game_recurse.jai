@@ -153,8 +153,10 @@ game_restart :: () {
 
 recurse_tick :: (dt : float) {
 	if terminal.enabled return;
-	if is_input_pressed(.TAB) toggle_pause();
-	if is_input_pressed(.ENTER) game_restart();
+
+	//@TODO SDL port
+	//if is_input_pressed(.TAB) toggle_pause();
+	//if is_input_pressed(.ENTER) game_restart();
 
 	if gamestate.paused  return;
 
@@ -355,7 +357,7 @@ recurse_render :: (dt : float) {
 		pos := app.center;
 		size := app.size;
 		if gamestate.active_world.parent == null {
-			draw_square(pos, size, G_BLACK);
+			gfx_draw_square(pos, size, G_BLACK);
 		}
 		else {
 			nests := -1.;
@@ -408,18 +410,20 @@ recurse_render :: (dt : float) {
 			seconds := a.lifetime - a.lifetime_dt;
 			//@TODO multiply by current depth
 			seconds *= 1/get_nest_time(a.depth);
-			{
-				text := tprint("% (s)", formatFloat(seconds, trailing_width=1));
-				width := prepare_text(app.font, text);
-				pos.y -= 56.;
-		    	draw_prepared_text(app.font, xx(pos.x-width/2.), xx pos.y, G_WHITE);
-			}
-			{
-				text := tprint("depth=%",cast(s64)a.depth);
-				width := prepare_text(app.font, text);
-				pos.y -= app.font.character_height;
-		    	draw_prepared_text(app.font, xx(pos.x-width/2.), xx pos.y, G_WHITE);
-			}
+			
+			//@TODO SDL ui port
+			//{
+			//	text := tprint("% (s)", formatFloat(seconds, trailing_width=1));
+			//	width := prepare_text(app.font, text);
+			//	pos.y -= 56.;
+		    //	draw_prepared_text(app.font, xx(pos.x-width/2.), xx pos.y, G_WHITE);
+			//}
+			//{
+			//	text := tprint("depth=%",cast(s64)a.depth);
+			//	width := prepare_text(app.font, text);
+			//	pos.y -= app.font.character_height;
+		    //	draw_prepared_text(app.font, xx(pos.x-width/2.), xx pos.y, G_WHITE);
+			//}
 		}
 	}	
 	
@@ -428,9 +432,11 @@ recurse_render :: (dt : float) {
 
 	draw_text :: (line : s64, format_string: string, args: .. Any) {
 		text := tprint(format_string, ..args);
-		text_width := prepare_text(app.font, text);
-	    text_y := app.height - app.font.character_height * line;
-	    draw_prepared_text(app.font, 0, text_y, G_WHITE);
+		
+	    //@TODO SDL UI port
+		//text_width := prepare_text(app.font, text);
+	    //text_y := app.height - app.font.character_height * line;
+	    //draw_prepared_text(app.font, 0, text_y, G_WHITE);
 	}
 	draw_text(1, "[E] Pickup");
 	draw_text(2, "[Q] Interact");
@@ -442,10 +448,12 @@ recurse_render :: (dt : float) {
 
 	if gamestate.paused {
 		text := "PAUSED";
-		text_width := prepare_text(app.font, text);
-		text_x := (app.width - text_width) / 2;
-	    text_y := app.height * 0.95;
-	    draw_prepared_text(app.font, text_x, xx text_y, G_BLACK);
+
+		//@TODO SDL port
+		//text_width := prepare_text(app.font, text);
+		//text_x := (app.width - text_width) / 2;
+	   // text_y := app.height * 0.95;
+	   // draw_prepared_text(app.font, text_x, xx text_y, G_BLACK);
 	}
 
 	if active_sign.enabled sign_render(dt);
@@ -456,11 +464,11 @@ recurse_render :: (dt : float) {
 				// main body
 				p := vec_world_to_window(a.position, a.world);
 				size := Vector2.{scalar_to_window(a.body.size.x), scalar_to_window(a.body.size.y)};
-				draw_collider(*a.body, p, size);
+				gfx_draw_collider(*a.body, p, size);
 
 				// interact collider
 				sizei := Vector2.{scalar_to_window(a.interact_collider.size.x), scalar_to_window(a.interact_collider.size.y)};
-				draw_collider(*a.interact_collider, p, sizei);
+				gfx_draw_collider(*a.interact_collider, p, sizei);
 			}
 		}
 	}
@@ -917,14 +925,14 @@ world_render :: (using world : *World, nests : float, window_clip : Box, pos_in_
 		y0 := cast(s32)(window_clip.y - window_clip.h/2.);
 		x1 := cast(s32)(window_clip.x + window_clip.w/2.);
 		y1 := cast(s32)(window_clip.y + window_clip.h/2.);
-		set_scissor(x0,y0,x1,y1);
+		gfx_set_scissor(x0,y0,x1,y1);
 	}
 
 	{ // background fill
 		pos := Vector2.{window_clip.x, window_clip.y};
 		size := Vector2.{window_clip.w, window_clip.h};
 		color := world.background_fill * G_BLACK; // * get_world_color(world);
-		draw_square(pos, size, color);
+		gfx_draw_square(pos, size, color);
 	}
 
 	// nest scaling, accounting for tranisitons
@@ -943,7 +951,7 @@ world_render :: (using world : *World, nests : float, window_clip : Box, pos_in_
 				pos_in_grid := get_pos_in_tilegrid(*world.tilegrid, it_index.x, it_index.y);
 				pos := vec_world_to_window(pos_in_grid, world, nests);
 				pos += pos_in_window;
-				draw_tilemap(entry.id, entry.slice, pos, scale, use_window_scale=false);
+				gfx_draw_tilemap(entry.id, entry.slice, pos, scale, use_window_scale=false);
 			}
 		}
 	}
@@ -995,7 +1003,7 @@ world_render :: (using world : *World, nests : float, window_clip : Box, pos_in_
 		pos.y += app.height/2.;
 		pos += pos_in_window; // recursively add our pos
 
-		draw_sprite(*a.sprite, pos, nscale);
+		gfx_draw_sprite(*a.sprite, pos, nscale);
 
 		if a.proc_render a.proc_render(a, n, window_clip, pos);
 	}
@@ -1006,7 +1014,7 @@ world_render :: (using world : *World, nests : float, window_clip : Box, pos_in_
 		thickness := scalar_to_window(SUBCLIP_OUTLINE_THICKNESS) * nscale.x;
 		color := world.background_fill * get_world_color(world) * .75;
 		color.w = 1;
-		draw_box(outline, color, thickness);
+		gfx_draw_box(outline, color, thickness);
 
 		// time marker, white box on outline
 		draw_dot :: (outline : Box, world : *World, nests : float, nscale : Vector2, offset := 0.) {
@@ -1018,7 +1026,7 @@ world_render :: (using world : *World, nests : float, window_clip : Box, pos_in_
 			c := G_WHITE;
 			c.w *= ofactor;
 			if nests < 0 c.w *= 0.1;
-			draw_circle(p, size, color=c);
+			gfx_draw_circle(p, size, color=c);
 		}
 		trails :: 10;
 		for 0..trails {
@@ -1027,7 +1035,7 @@ world_render :: (using world : *World, nests : float, window_clip : Box, pos_in_
 	}
 
 	// clear the scissor now so we can set a new one in our recursive subworld_render() call
-	clear_scissor();
+	gfx_clear_scissor();
 
 	// recursive actor rendering, only for subworld_render(..) for now.
 	//@OPTIMIZE we should simplify this to just find WorldEntrance and handle subworld_render(..) here
@@ -1051,10 +1059,11 @@ world_render :: (using world : *World, nests : float, window_clip : Box, pos_in_
 			pos.y += app.height/2.;
 			pos += pos_in_window; // recursively add our pos
 
-			w := prepare_text(app.font, "[Q]");
-			offset := scalar_to_window(20.);
-			posi := Vector2.{pos.x-w/2., pos.y+offset};
-			draw_prepared_text(app.font, xx posi.x, xx posi.y, G_BLACK);
+			//@TODO SDL ui port
+			//w := prepare_text(app.font, "[Q]");
+			//offset := scalar_to_window(20.);
+			//posi := Vector2.{pos.x-w/2., pos.y+offset};
+			//draw_prepared_text(app.font, xx posi.x, xx posi.y, G_BLACK);
 		}
 	}
 
@@ -1095,7 +1104,7 @@ subworld_render := (a : *Actor, nests : float, window_clip : Box, pos_in_window 
 			world_render(a.child_world, nests+1, intersection, origin);
 		}
 		else {
-			draw_box(intersection, get_world_color(a.child_world));
+			gfx_draw_box(intersection, get_world_color(a.child_world));
 		}
 	}
 }
@@ -1819,10 +1828,16 @@ player_tick_pure :: (a : *Actor, dt : float) {
 	if !has_flag(a, .Possessed) return;
 
 	// movement
-	input_up := is_input_down(87) || is_input_down(.ARROW_UP); //w
-	input_down := is_input_down(83) || is_input_down(.ARROW_DOWN); //s
-	input_left := is_input_down(65) || is_input_down(.ARROW_LEFT); //a
-	input_right := is_input_down(68) || is_input_down(.ARROW_RIGHT); //d
+	input_up := false;
+	input_down := false;
+	input_left := false;
+	input_right := false;
+
+	//@TODO SDL port
+	//input_up := is_input_down(87) || is_input_down(.ARROW_UP); //w
+	//input_down := is_input_down(83) || is_input_down(.ARROW_DOWN); //s
+	//input_left := is_input_down(65) || is_input_down(.ARROW_LEFT); //a
+	//input_right := is_input_down(68) || is_input_down(.ARROW_RIGHT); //d
 
 	dv : Vector2;
     if input_up  dv.y += 1.;
@@ -1929,8 +1944,8 @@ render_clock :: (a : *Actor, nests : float, clip : Box, pos_in_window : Vector2)
 	if progress > 0 {
 		r := scalar_to_window(12) * get_nest_scale(nests);
 		c := lerp(G_GREEN2, G_RED, progress);
-		draw_circle(pos_in_window, r*1.2, r*.75, G_BLACK);
-		draw_circle(pos_in_window, r, 0, c, progress);
+		gfx_draw_circle(pos_in_window, r*1.2, r*.75, G_BLACK);
+		gfx_draw_circle(pos_in_window, r, 0, c, progress);
 	}
 }
 
@@ -2059,31 +2074,32 @@ sign_render :: (dt : float) {
 	size_win := Vector2.{xx app.width, xx app.height};
 	c := G_GREY2;
 	c.w = 0.7;
-	draw_square(pos, size_win, c);
+	gfx_draw_square(pos, size_win, c);
 
 	size := scalar_to_window(400.);
-	draw_square(pos, .{size,size}, G_YELLOW);
+	gfx_draw_square(pos, .{size,size}, G_YELLOW);
 
 	size2 := scalar_to_window(300.);
-	draw_square(pos, .{size2,size2}, G_YELLOW);
+	gfx_draw_square(pos, .{size2,size2}, G_YELLOW);
 
+	//@TODO SDL ui port
 	// draw UI
-	r := Rect.{pos.x-size2/2., pos.y-size2/2., size2, size2};
-	theme : = app.theme.label_theme;
-	theme.alignment = .Center;
-	{
-		msgs := split(active_sign.message, "|"); //@FIXME leak?
-		lh := r.h*.1;
-		for msgs {
-			i := it_index+1;
-			r0 := Rect.{r.x,r.y+r.h-(lh*i), r.w, lh};
-		    label(r0, it, *theme);
-		}
-	}
-	{
-		r0 := Rect.{r.x,r.y, r.w, r.h*.1};
-	    label(r0, "[Q] Close", *theme);
-	}
+	//r := Rect.{pos.x-size2/2., pos.y-size2/2., size2, size2};
+	//theme : = app.theme.label_theme;
+	//theme.alignment = .Center;
+	//{
+	//	msgs := split(active_sign.message, "|"); //@FIXME leak?
+	//	lh := r.h*.1;
+	//	for msgs {
+	//		i := it_index+1;
+	//		r0 := Rect.{r.x,r.y+r.h-(lh*i), r.w, lh};
+	//	    label(r0, it, *theme);
+	//	}
+	//}
+	//{
+	//	r0 := Rect.{r.x,r.y, r.w, r.h*.1};
+	//    label(r0, "[Q] Close", *theme);
+	//}
 }
 
 game_cheats_register :: () {

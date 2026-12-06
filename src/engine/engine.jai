@@ -12,8 +12,8 @@
 #import "Hash_Table";
 #import "Hash";
 
-#import "Window_Creation";
-#import "Input";
+#import "SDL";
+#load "imgui.jai";
 
 #load "paths.jai";
 #load "math.jai";
@@ -21,20 +21,22 @@
 #load "memory.jai";
 #load "gfx.jai";
 #load "sound.jai";
-#load "ui.jai";
 #load "tilemap.jai";
 
 // Initial engine configs passed in when starting the main exe.
 EngineConfig :: struct {
 	name : string = "Default";
-	world_width := 640;
+
+	//@TODO remove these weird world configs
+	world_width := 640; 
 	world_height := 480;
-	window_width := 640;
-	window_height := 480;
+
+	window_width : s32 = 640;
+	window_height : s32 = 480;
 	aspect : float; 
 	x := 0;
 	y := 0;
-	bg_color := WHITE;
+	clear_color := WHITE;
 
 	//@TODO needs a bit of cleanup with how we're combining these paths across the project
 	asset_folder := "assets";
@@ -64,7 +66,6 @@ EnginePlugin :: struct {
 // Application runtime state.
 EngineApp :: struct {
 	// window
-	type : Window_Type;
 	width := 0;
 	height := 0;
 	center : Vector2;
@@ -74,9 +75,9 @@ EngineApp :: struct {
 	
 	// Input
 	mouse_pos_window : Vector2;
-	input_mod_ctrl := false;
-	input_mod_alt := false;
-	input_mod_shift := false;
+	//input_mod_ctrl := false; @CLEAN
+	//input_mod_alt := false;
+	//input_mod_shift := false;
 	ui_hit_this_frame := false;
 
 	// rendering
@@ -84,6 +85,7 @@ EngineApp :: struct {
 	WINDOW_SCALE_DEFAULT :: 1.;
 	forced_window_scale_x := WINDOW_SCALE_DEFAULT;
 	forced_window_scale_y := WINDOW_SCALE_DEFAULT;
+	clear_color := WHITE;
 
 	// time
 	TIME_DT_MAX 	: float : 0.15;
@@ -95,11 +97,11 @@ EngineApp :: struct {
 	active_plugin : *EnginePlugin;
 
 	// ui
-	font : *Dynamic_Font;
+	//@CLEAN font : *Dynamic_Font;
 	font_factor := 0.025;
 	font_height := 0;
-	current_theme: s32 = xx Default_Themes.Blood_Vampire;
-	theme: Overall_Theme;
+	//@CLEAN current_theme: s32 = xx Default_Themes.Blood_Vampire;
+	//@CLEAN theme: Overall_Theme;
 
 	//@TODO build define this out?
 	debug_ui_enabled := true;
@@ -108,41 +110,72 @@ app := EngineApp.{};
 
 engine_init :: (in_config : EngineConfig) {
 	log("Initializing ENGINE core\n");
-
 	cfg = in_config;
+
+	SDL_Init(SDL_INIT_VIDEO);
+	window := SDL_CreateWindow("Engine SDL", 
+		SDL_WINDOWPOS_CENTERED, 
+		SDL_WINDOWPOS_CENTERED, 
+		cfg.window_width, cfg.window_height, 
+		SDL_WINDOW_OPENGL|SDL_WINDOW_RESIZABLE);
+
+    if window == null {
+        log_error("Could not create window: %", to_string(SDL_GetError()));
+        return;
+    }
+
+    log("Successfully created SDL window.");
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, xx SDL_GL_CONTEXT_PROFILE_CORE);
+
+    gl_context := SDL_GL_CreateContext(window);
+    if !gl_context {
+        log_error("Could not create OpenGL context: %", to_string(SDL_GetError()));
+        return;
+    }
+
+    gl_load(*gl, SDL_GL_GetProcAddress);
 	
-	app.type = create_window(window_name=cfg.name, 
-		width =cfg.window_width,
-		height =cfg.window_height,
-		window_x = cfg.x,
-		window_y = cfg.y);
+	//@TODO dynamically set vsync
+	//if !cfg.vsync {
+	//	wglSwapIntervalEXT(0);
+	//}
+
+	imgui_context := ImGui.CreateContext();
+	ImGui_ImplSdl_Init(window);
+	ImGui.StyleColorsClassic();
+	io := ImGui.GetIO();
 
 	app.width = cfg.window_width;
 	app.height = cfg.window_height;
+	app.clear_color = cfg.clear_color;
 	app_resize_viewport();
 
 	paths_init();
-	ui_setup();
-	gfx_init(app.type);
 	sound_init();
 	assets_init();
 	terminal_init();
 	plugin_init_default();
 
-	// engine_tick :: ()
 	while !app.quit {
 		reset_temporary_storage();
 	
-		update_window_events();
-		for event : events_this_frame {
-			if event.type == .QUIT {
-	            app.quit = true;
-	        }
-			getrect_handle_event(event);
-	    }
+		event: SDL_Event;
+        while SDL_PollEvent(*event) {
+        	ImGui_ImplSdl_ProcessEvent(*event);
 
-	    if is_input_pressed(.ESCAPE) app.quit = true;
-	    if app.quit continue;
+        	// window quit
+            if event.type == SDL_QUIT {
+            	app.quit = true;
+            }
+            if event.type == SDL_WINDOWEVENT 
+            	&& event.window.event == SDL_WINDOWEVENT_CLOSE 
+            	&& event.window.windowID == SDL_GetWindowID(window) 
+        	{
+                app.quit = true;
+            }
+        }
+
+        ImGui_ImplSdl_NewFrame(window);
 
     	// time updates
     	time_now := cast(float) seconds_since_init();
@@ -150,46 +183,35 @@ engine_init :: (in_config : EngineConfig) {
 		app.time_prev = time_now;
     	app.fps = 1.0 / app.time_dt;
 
+    	//@TODO SDL port
 		// window resizing
-		for get_window_resizes() {
-            update_window(it.window);
-            if it.window == app.type {
-                should_reinit := (it.width != app.width) || (it.height != app.height);
-                app.width  = it.width;
-                app.height = it.height;
+		//for get_window_resizes() {
+        //    //update_window(it.window);
+        //    if it.window == app.type {
+        //        should_reinit := (it.width != app.width) || (it.height != app.height);
+        //        app.width  = it.width;
+        //        app.height = it.height;
+//
+        //        if should_reinit {
+        //        	engine_ui_resize();
+        //        	app_resize_viewport();
+        //        }
+        //    }
+        //}
 
-                if should_reinit {
-                	engine_ui_resize();
-                	app_resize_viewport();
-                }
-            }
-        }
     	update_mouse();
-
-    	// UI UPDATE - All UI rendering/polling needs to be handled after this point
-    	app.ui_hit_this_frame = false;
-		ui_per_frame_update(app.type, xx app.width, xx app.height, time_now);
-
-	    // ~~~ Engine Input ~~~ 
-	    app.input_mod_ctrl = is_input_down(.CTRL);
-	    app.input_mod_alt = is_input_down(.ALT);
-	    app.input_mod_shift = is_input_down(.SHIFT);
-
     	sound_update();
-
    		app.active_plugin.proc_tick(app.time_dt);
 
 		// ~~~ rendering ~~~ 
-		{
-			c := cfg.bg_color;
-			clear_render_target(c.x, c.y, c.z, c.w);
+		ImGui.Render();
+        glViewport(0, 0, xx app.width, xx app.height);
+        glClearColor(app.clear_color.x, app.clear_color.y, app.clear_color.z, app.clear_color.w);
+        glClear(GL_COLOR_BUFFER_BIT);
 
-			app.active_plugin.proc_render(app.time_dt);
-			debug_rendering();
-			terminal_render(app.time_dt);
-
-			swap_buffers(app.type);
-		}
+        ImGui_ImplSdl_RenderDrawLists(ImGui.GetDrawData());
+        
+        SDL_GL_SwapWindow(window);
 
 		//@TODO proper fps
 		//https://github.com/QuattroMusic/6502-Simulator/blob/main/src/engine/core.jai#L49-L65
@@ -203,6 +225,13 @@ engine_init :: (in_config : EngineConfig) {
 	sound_player_shutdown();
 	app.active_plugin.proc_deinit();
 	assets_deinit();
+
+	ImGui_ImplSdl_Shutdown();
+    ImGui.DestroyContext(imgui_context);
+
+	SDL_GL_DeleteContext(gl_context);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
 }
 
 plugin_init :: (plugin : string) {
@@ -228,23 +257,28 @@ plugin_init_default :: () {
 	plugin_init(cfg.plugins[0].name);
 }
 
-is_input_pressed :: (key : Key_Code, consume_input := false) -> bool {
-	result := input_button_states[key] & .START != 0;
+//@TODO SDL port
+is_input_down :: (code : s64) -> bool { return false; }
+is_input_pressed :: (code : s64, consume_input := false) -> bool { return false; }
+is_input_released :: (code : s64) -> bool { return false; }
 
-	if result && consume_input {
-		input_button_states[key] &= ~.START;
-	}
-
-	return result;
-}
-
-is_input_down :: (key : Key_Code) -> bool {
-	return input_button_states[key] & .DOWN != 0;
-}
-
-is_input_released :: (key : Key_Code) -> bool {
-	return input_button_states[key] & .END != 0;
-}
+//is_input_pressed :: (key : Key_Code, consume_input := false) -> bool {
+//	result := input_button_states[key] & .START != 0;
+//
+//	if result && consume_input {
+//		input_button_states[key] &= ~.START;
+//	}
+//
+//	return result;
+//}
+//
+//is_input_down :: (key : Key_Code) -> bool {
+//	return input_button_states[key] & .DOWN != 0;
+//}
+//
+//is_input_released :: (key : Key_Code) -> bool {
+//	return input_button_states[key] & .END != 0;
+//}
 
 app_resize_viewport :: () {
 	if app.height == 0 return;
@@ -278,7 +312,9 @@ vec_to_window :: (window_pos : Vector2) -> Vector2 {
 }
 
 update_mouse :: (){
-	x, y, success := get_mouse_pointer_position();
+	//@TODO SDL port
+	x, y, success := 0, 0, false;
+	//x, y, success := get_mouse_pointer_position();
 	if success {
 		app.mouse_pos_window.x = cast(float)x;
 		app.mouse_pos_window.y = cast(float)(app.height - y); // invery mouse y to start at bottom
@@ -351,11 +387,27 @@ assets_deinit :: () {
 
 // ~~~~~~~ Texture Assets ~~~~~~~ 
 
+//@TODO temp struct wrapped during this SDL port
+// Copied from Simp/texture.jai
+Texture :: struct {
+    width, height, depth: s32 = 1;  // 'depth' is in case this is a 3D texture.
+    mipmap_count: u16 = 1;
+    array_length: u16 = 1;
+
+    //format: Texture_Format;
+    //flags:  Texture_Flags;
+
+    // resource_size : u32;
+    //using specific: Texture_Platform_Specific;
+}
+
 TextureAsset :: struct {
 	VERSION 		:: 1;
 	guid 			: string;
 	path 			: string; //relative path of this asset
 	source_path 	: string; //path to source image this asset wraps
+
+	//@TODO SDL port
 	texture 		: Texture;
 }
 
@@ -445,7 +497,10 @@ texture_load_from_src :: (tx : *TextureAsset) {
 
 load_raw_texture :: (name : string, out : *Texture) -> bool{
 	path := tprint("%/%", paths.img, name);
-	return texture_load_from_file(out, path);
+
+	//@TODO SDL port
+	//return texture_load_from_file(out, path);
+	return false;
 }
 
 texture_rename :: (tx : *TextureAsset, guid : string) {
@@ -734,20 +789,18 @@ sprite_resume :: (sprite : *Sprite) {
 
 // Moving this out of the main loop for readability
 debug_rendering :: () {
-	#if DEVELOPER {
-		if app.debug_ui_enabled {
-			draw_text :: (line : s64, format_string: string, args: .. Any) {
-				text := tprint(format_string, ..args);
-				text_width := prepare_text(app.font, text);
-				text_x := app.width - text_width;
-			    text_y := app.height - app.font.character_height * line;
-			    draw_prepared_text(app.font, text_x, text_y, RED);
-			}
-			draw_text(1, "fps=%", formatFloat(app.fps, trailing_width=2));
-		}
-	}
+	if !app.debug_ui_enabled return;
 
-	
+	draw_text :: (line : s64, format_string: string, args: .. Any) {
+		text := tprint(format_string, ..args);
+
+		//@TODO SDL port
+		//text_width := prepare_text(app.font, text);
+		//text_x := app.width - text_width;
+	    //text_y := app.height - app.font.character_height * line;
+	    //draw_prepared_text(app.font, text_x, text_y, RED);
+	}
+	draw_text(1, "fps=%", formatFloat(app.fps, trailing_width=2));
 }
 
 // ~~~~~ Terminal ~~~~~
@@ -762,7 +815,9 @@ EngineTerminal :: struct {
 	cmds : [..] TerminalCommand;
 	prompt : string;
 	id : s64;
-	auto_complete := Auto_Complete.{terminal_cmds_auto_complete, null};
+
+	//@TODO SDL port
+	//auto_complete := Auto_Complete.{terminal_cmds_auto_complete, null};
 }
 terminal : EngineTerminal;
 
@@ -771,15 +826,13 @@ TerminalCmdProc :: #type (args: .. Any);
 terminal_cmds_auto_complete :: (input: string, data: *void) -> (results: [] string, longest_match_length: int) {
     results: [..] string;
     longest_match_length := 0;
-    #if DEVELOPER {
-    	for terminal.cmds {
-	        count := begins_with_count(it.cmd, input);
-	        if count == input.count {
-	            array_add(*results, it.cmd);
-	            longest_match_length = max(longest_match_length, input.count);
-	        }
-	        longest_match_length = max(longest_match_length, count);
-	    }
+	for terminal.cmds {
+        count := begins_with_count(it.cmd, input);
+        if count == input.count {
+            array_add(*results, it.cmd);
+            longest_match_length = max(longest_match_length, input.count);
+        }
+        longest_match_length = max(longest_match_length, count);
     }
     return results, longest_match_length;
 }
@@ -862,6 +915,7 @@ terminal_render :: (dt : float) {
 
 	if !terminal.enabled return;
 
+	/* @TODO SDL port
 	k := app.height * .1;
 	w := cast(float)app.width;
 	r := get_rect(0, 0, w, app.font.character_height*1.35);
@@ -902,4 +956,5 @@ terminal_render :: (dt : float) {
 			}
 		}
 	}
+	*/
 }
