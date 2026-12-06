@@ -152,6 +152,7 @@ game_restart :: () {
 }
 
 recurse_tick :: (dt : float) {
+	if terminal.enabled return;
 	if is_input_pressed(.TAB) toggle_pause();
 	if is_input_pressed(.ENTER) game_restart();
 
@@ -922,7 +923,7 @@ world_render :: (using world : *World, nests : float, window_clip : Box, pos_in_
 	{ // background fill
 		pos := Vector2.{window_clip.x, window_clip.y};
 		size := Vector2.{window_clip.w, window_clip.h};
-		color := world.background_fill * get_world_color(world);
+		color := world.background_fill * G_BLACK; // * get_world_color(world);
 		draw_square(pos, size, color);
 	}
 
