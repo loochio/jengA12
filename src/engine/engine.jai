@@ -138,14 +138,10 @@ engine_init :: (in_config : EngineConfig) {
 			if event.type == .QUIT {
 	            app.quit = true;
 	        }
-			#if DEVELOPER {
-				if is_input_pressed(.ESCAPE) {
-		            app.quit = true;
-		        }
-			}
 			getrect_handle_event(event);
 	    }
 
+	    if is_input_pressed(.ESCAPE) app.quit = true;
 	    if app.quit continue;
 
     	// time updates

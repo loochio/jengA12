@@ -8,7 +8,7 @@ main_cfg := EngineConfig.{
 	window_width = 640,
 	window_height = 480,
 	aspect = 640. / 480.,
-	bg_color = Vector4.{0.404, 0.059, 0.412, 1},
+	bg_color = Vector4.{0.11, 0.11, 0.11, 1},
 	world_width = 640,
 	world_height = 480,
 
@@ -22,6 +22,8 @@ main_cfg := EngineConfig.{
 		PLUGIN_RECURSE,
 		PLUGIN_DEMO,
 		PLUGIN_DEMO2,
+		PLUGIN_ASSETS,
+		PLUGIN_LEVEL_EDITOR,
 	],
 };
 
@@ -33,3 +35,5 @@ main :: () {
 #load "demo.jai";
 #load "demo2.jai";
 #load "game_recurse.jai";
+#load "assets_editor.jai";
+#load "level_editor.jai";
