@@ -30,4 +30,5 @@ demo_tick :: (dt : float) {
 }
 
 demo_render :: (dt : float) {
+	gfx_draw_square(.{100,100}, .{25,25}, GREEN);
 }

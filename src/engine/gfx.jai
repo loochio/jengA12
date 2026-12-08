@@ -2,38 +2,73 @@
 // 2 Dec 2026
 
 #import "GL";
-//#import "Simp"; @CLEAN
 
-// Colors
-WHITE 		:: Vector4.{1,1,1,1};
-GREY 		:: Vector4.{.5,.5,.5,1};
-BLACK 		:: Vector4.{0,0,0,1};
-RED 		:: Vector4.{1,0,0,1};
-ORANGE 		:: Vector4.{1,.5,0,1};
-GREEN 		:: Vector4.{0,1,0,1};
-BLUE 		:: Vector4.{0,0,1,1};
-MAGENTA 	:: Vector4.{1,0,1,1};
-YELLOW 		:: Vector4.{1,1,0,1};
-CYAN 		:: Vector4.{0,1,1,1};
+// ported from Simp/immediate.jai
+GfxVertex :: struct {
+    position:    Vector3;
+    color_scale: Vector4;
+    uv0:         Vector2;
+    uv1:         Vector2;
 
-
-ShaderSolid :: enum u32 {
-	Color;
-	ColorNoBlend;
+    //@TODO
+    //normal:      Vector3;
+    //tangent:     Vector4;
 }
 
-ShaderTexture :: enum u32 {
-	Default;
+GfxState :: struct {
+	MAX_VERTICES :: 2400;
+    vertices : [MAX_VERTICES] GfxVertex;
+    vertex_count : s32 = 0;
+}
+gfxstate : GfxState;
+
+
+//@TODO SDL port, not used yet
+Shader :: struct {
+	gl_handle : GLuint;
 }
 
-//gfx_init :: (window_type : Window_Type) {
-//	set_render_target(window_type);
+//@TODO SDL port, not used yet
+Texture :: struct {
+    gl_handle : GLuint;
+    width : s32 = 1;
+    height : s32 = 1;
+    depth : s32 = 1;  // 'depth' is in case this is a 3D texture.
+    mipmap_count : u16 = 1;
+    array_length : u16 = 1;
+    
+
+	// Copied from Simp/texture.jai
+    //format: Texture_Format;
+    //flags:  Texture_Flags;
+    //resource_size : u32;
+    //using specific: Texture_Platform_Specific;
+}
+
+gfx_init :: () {
+	gfxstate = .{};
+
+	//@TODO SDL port
+	//set_render_target(window_type);
 //
-//	//@TODO put behind a runtime config, not sure what that default value needs to be
-//	if !cfg.vsync {
-//		wglSwapIntervalEXT(0);
-//	}
-//}
+	////@TODO put behind a runtime config, not sure what that default value needs to be
+	//if !cfg.vsync {
+	//	wglSwapIntervalEXT(0);
+	//}
+}
+
+gfx_texture_set :: (shader : *Shader, texture : *Texture) {
+    loc := glGetUniformLocation(shader.gl_handle, "diffuse_texture");
+
+    if loc < 0 {
+        log_error("Unable to find 'diffuse_texture' in the current shader.");
+        return;
+    }
+
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, texture.gl_handle);  // Bind handle to slot 0.
+    glUniform1i(loc, 0);
+}
 
 gfx_set_scissor :: (x0 : s32, y0 : s32, x1 : s32, y1 : s32) {
 	//@TODO SDL port
@@ -43,7 +78,7 @@ gfx_clear_scissor :: () {
 	//@TODO SDL port
 }
 
-gfx_set_shader :: (shader := ShaderSolid.Color) {
+gfx_set_shader :: () {
 	//@TODO SDL port
 	//if shader== {
 	//	case .Color; 		set_shader_for_color(true);
@@ -51,32 +86,60 @@ gfx_set_shader :: (shader := ShaderSolid.Color) {
 	//}
 }
 
-gfx_set_shader :: (texture : *Texture, shader := ShaderTexture.Default) {
+gfx_set_shader :: (texture : *Texture) {
 	assert(texture != null);
 	//@TODO SDL port
 	//set_shader_for_images(texture);
+}
+
+gfx_put_vertex :: inline (using vertex: *GfxVertex, p: Vector2, color: Vector4, u: float, v: float) {
+    position.xy  = p;
+    position.z   = 0;
+    color_scale  = color;
+    //normal       = .{z=1}; @CLEAN
+    uv0.x        = u;
+    uv0.y        = v;
+    uv1          = .{};
+}
+
+gfx_flush :: () {
+	gfxstate.vertex_count = 0;
+}
+
+gfx_draw_quad :: (p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, color := Vector4.{1,1,1,1},
+    uv0 := Vector2.{0,0}, uv1 := Vector2.{1,0}, uv2 := Vector2.{1,1}, uv3 := Vector2.{0, 1}) 
+{
+	verts : s32 = 6;
+
+	// flush if full
+	if gfxstate.vertex_count >= gfxstate.vertices.count-(verts-1) {
+		gfx_flush();
+	}
+
+    v := gfxstate.vertices.data + gfxstate.vertex_count;
+    gfxstate.vertex_count += verts;
+
+    gfx_put_vertex(*v[0], p0, color,  uv0.x, uv0.y);
+    gfx_put_vertex(*v[1], p1, color,  uv1.x, uv1.y);
+    gfx_put_vertex(*v[2], p2, color,  uv2.x, uv2.y);
+    gfx_put_vertex(*v[3], p0, color,  uv0.x, uv0.y);
+    gfx_put_vertex(*v[4], p2, color,  uv2.x, uv2.y);
+    gfx_put_vertex(*v[5], p3, color,  uv3.x, uv3.y);
 }
 
 gfx_draw_tri :: () {
 	//@TODO SDL port
 }
 
-gfx_draw_quad :: () {
-	//@TODO SDL port
-}
-
-gfx_draw_square :: (pos_window : Vector2, size : Vector2, color : Vector4, type := ShaderSolid.Color) {
-	gfx_set_shader(type);
+gfx_draw_square :: (pos_window : Vector2, size : Vector2, color : Vector4) {
+	gfx_set_shader();
     h := Vector2.{size.x * .5, 0};
     v := Vector2.{0, size.y * .5};
 	p0 := pos_window - h - v;
     p1 := pos_window + h - v;
     p2 := pos_window + h + v;
     p3 := pos_window - h + v;
-
-    //@TODO SDL port
-    //immediate_quad(p0, p1, p2, p3, color);
-    gfx_draw_quad();
+    gfx_draw_quad(p0, p1, p2, p3, color);
 }
 
 gfx_draw_box :: (box : Box, color : Vector4, thickness := 2.) {
@@ -143,7 +206,7 @@ gfx_draw_collider :: (collider : *Collider, window_pos : Vector2, win_size : Vec
 	}
 }
 
-gfx_draw_texture :: (texture : *Texture, window_pos : Vector2, scale := Vector2.{1,1}, outline := false, shader := ShaderTexture.Default, tint := WHITE) {
+gfx_draw_texture :: (texture : *Texture, window_pos : Vector2, scale := Vector2.{1,1}, outline := false, tint := WHITE) {
 	width := texture.width * scale.x;
 	height := texture.height * scale.y;
 
@@ -157,18 +220,18 @@ gfx_draw_texture :: (texture : *Texture, window_pos : Vector2, scale := Vector2.
     p1 := window_pos + h - v;
     p2 := window_pos + h + v;
     p3 := window_pos - h + v;
-	gfx_set_shader(texture, shader);
+	gfx_set_shader(texture);
+	//@CLEAN gfx_set_shader(texture, shader);
 
-	//@TODO SDL port
-    //immediate_quad(p0, p1, p2, p3, tint);
-    gfx_draw_quad();
+    gfx_draw_quad(p0, p1, p2, p3, tint);
 }
 
 gfx_draw_sprite :: (sprite : *Sprite, window_pos : Vector2, scale := Vector2.{1,1}, use_window_scale := true) {
 	if !sprite.initialized return;
 	if !sprite.visible return;
 
-	gfx_set_shader(sprite.texture, sprite.shader_type);
+	gfx_set_shader(sprite.texture);
+	//@CLEAN gfx_set_shader(sprite.texture, sprite.shader_type);
     
     texW := sprite.texture.width;
     texH := sprite.texture.height;
@@ -199,10 +262,20 @@ gfx_draw_sprite :: (sprite : *Sprite, window_pos : Vector2, scale := Vector2.{1,
     p3 := window_pos - h + v + sprite.offset;
 
     color := sprite.tint * sprite.tint_mult;
-
-    //@TODO SDL port
-    //immediate_quad(p0, p1, p2, p3, color, uv0=uv0x, uv1=uv1x, uv2=uv2x, uv3=uv3x);
-    gfx_draw_quad();
+    gfx_draw_quad(p0, p1, p2, p3, color, uv0=uv0x, uv1=uv1x, uv2=uv2x, uv3=uv3x);
 }
 
+
+
+// Colors
+WHITE 		:: Vector4.{1,1,1,1};
+GREY 		:: Vector4.{.5,.5,.5,1};
+BLACK 		:: Vector4.{0,0,0,1};
+RED 		:: Vector4.{1,0,0,1};
+ORANGE 		:: Vector4.{1,.5,0,1};
+GREEN 		:: Vector4.{0,1,0,1};
+BLUE 		:: Vector4.{0,0,1,1};
+MAGENTA 	:: Vector4.{1,0,1,1};
+YELLOW 		:: Vector4.{1,1,0,1};
+CYAN 		:: Vector4.{0,1,1,1};
 

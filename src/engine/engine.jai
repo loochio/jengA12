@@ -26,16 +26,12 @@
 // Initial engine configs passed in when starting the main exe.
 EngineConfig :: struct {
 	name : string = "Default";
-
-	//@TODO remove these weird world configs
-	world_width := 640; 
-	world_height := 480;
-
+	window_x : s32 = 0;
+	window_y : s32 = 0;
 	window_width : s32 = 640;
 	window_height : s32 = 480;
+	
 	aspect : float; 
-	x := 0;
-	y := 0;
 	clear_color := WHITE;
 
 	//@TODO needs a bit of cleanup with how we're combining these paths across the project
@@ -48,6 +44,10 @@ EngineConfig :: struct {
 
 	plugins : [] EnginePlugin;
 	startup_plugin : string;
+
+	//@TODO remove these weird world configs
+	world_width := 640; 
+	world_height := 480;
 }
 cfg : EngineConfig;
 
@@ -103,7 +103,6 @@ EngineApp :: struct {
 	//@CLEAN current_theme: s32 = xx Default_Themes.Blood_Vampire;
 	//@CLEAN theme: Overall_Theme;
 
-	//@TODO build define this out?
 	debug_ui_enabled := true;
 }
 app := EngineApp.{};
@@ -114,8 +113,8 @@ engine_init :: (in_config : EngineConfig) {
 
 	SDL_Init(SDL_INIT_VIDEO);
 	window := SDL_CreateWindow("Engine SDL", 
-		SDL_WINDOWPOS_CENTERED, 
-		SDL_WINDOWPOS_CENTERED, 
+		cfg.window_x, //SDL_WINDOWPOS_CENTERED, 
+		cfg.window_y, //SDL_WINDOWPOS_CENTERED, 
 		cfg.window_width, cfg.window_height, 
 		SDL_WINDOW_OPENGL|SDL_WINDOW_RESIZABLE);
 
@@ -135,6 +134,7 @@ engine_init :: (in_config : EngineConfig) {
 
     gl_load(*gl, SDL_GL_GetProcAddress);
 	
+	gfx_init();
 	//@TODO dynamically set vsync
 	//if !cfg.vsync {
 	//	wglSwapIntervalEXT(0);
@@ -209,6 +209,7 @@ engine_init :: (in_config : EngineConfig) {
         glClearColor(app.clear_color.x, app.clear_color.y, app.clear_color.z, app.clear_color.w);
         glClear(GL_COLOR_BUFFER_BIT);
 
+        app.active_plugin.proc_render(app.time_dt);
         ImGui_ImplSdl_RenderDrawLists(ImGui.GetDrawData());
         
         SDL_GL_SwapWindow(window);
@@ -387,20 +388,6 @@ assets_deinit :: () {
 
 // ~~~~~~~ Texture Assets ~~~~~~~ 
 
-//@TODO temp struct wrapped during this SDL port
-// Copied from Simp/texture.jai
-Texture :: struct {
-    width, height, depth: s32 = 1;  // 'depth' is in case this is a 3D texture.
-    mipmap_count: u16 = 1;
-    array_length: u16 = 1;
-
-    //format: Texture_Format;
-    //flags:  Texture_Flags;
-
-    // resource_size : u32;
-    //using specific: Texture_Platform_Specific;
-}
-
 TextureAsset :: struct {
 	VERSION 		:: 1;
 	guid 			: string;
@@ -527,7 +514,7 @@ Sprite :: struct {
 	default_flip_y := false;
 	offset : Vector2; // window_space
 	tint := WHITE;
-	shader_type := ShaderTexture.Default;
+	shader_type : u32 = 0; //@TODO  ShaderTexture.Default, maintaining for serializers
 
 	// runtime values
 	initialized := false; //@TODO convert these bools to enum_flags
@@ -634,7 +621,7 @@ sprite_load :: (filename : string) -> *Sprite {
 	// version mismatch, migrate our sprite
 	if VERSION != spr.VERSION {
 		if VERSION == 1 {
-			sprite_load_migration_v1_to_v2(spr, buffer);
+			//sprite_load_migration_v1_to_v2(spr, buffer);
 			return spr;
 		}
 		assert(false, "Failed to migrate version=%", spr.VERSION);
@@ -671,11 +658,6 @@ sprite_load :: (filename : string) -> *Sprite {
 	table_set(*assets.sprite_table, spr.guid, spr);
 
 	return spr;
-}
-
-//@TODO generalize this migration code
-sprite_load_migration_v1_to_v2 :: (spr : *Sprite, buffer : string) {
-	assert(false, "Migration disabled for now");
 }
 
 // set the raw texture pointer, recreate our frame array

@@ -3,8 +3,8 @@
 
 main_cfg := EngineConfig.{
 	name = "gamei",
-	x = 300,
-	y = 100,
+	window_x = 300,
+	window_y = 100,
 	window_width = 640,
 	window_height = 480,
 	aspect = 640. / 480.,

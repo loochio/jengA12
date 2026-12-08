@@ -219,7 +219,7 @@ tilegrid_shift_layer_down :: (tg : *TileGrid, layer : s64) -> (changed:bool, new
 }
 
 //@TODO just use our wrappers in gfx.jai, don't re-roll all of this logic.
-gfx_draw_tilemap :: (tilemap_id : s64, slice : u8, window_pos : Vector2, scale := Vector2.{1,1}, shader := ShaderTexture.Default, tint := WHITE, use_window_scale := true) {
+gfx_draw_tilemap :: (tilemap_id : s64, slice : u8, window_pos : Vector2, scale := Vector2.{1,1}, tint := WHITE, use_window_scale := true) {
 	tm := get_tilemap(tilemap_id);
 	assert(is_valid(tm.texture_guid));
 	texture_asset := get_texture(tm.texture_guid);
@@ -249,10 +249,9 @@ gfx_draw_tilemap :: (tilemap_id : s64, slice : u8, window_pos : Vector2, scale :
     p1 := window_pos + h - v;
     p2 := window_pos + h + v;
     p3 := window_pos - h + v;
-	gfx_set_shader(*texture, shader);
+    //@TODO texture shader
+	//gfx_set_shader(*texture, shader);
 
-	//@TODO SDL port
-    //immediate_quad(p0, p1, p2, p3, tint, uv0=uv0x, uv1=uv1x, uv2=uv2x, uv3=uv3x);
-    gfx_draw_quad();
+    gfx_draw_quad(p0, p1, p2, p3, tint, uv0=uv0x, uv1=uv1x, uv2=uv2x, uv3=uv3x);
 }
 
